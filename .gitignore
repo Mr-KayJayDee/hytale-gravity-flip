@@ -18,6 +18,7 @@ gradle-app.setting
 *.nar
 hs_err_pid*
 replay_pid*
+!gradle/wrapper/gradle-wrapper.jar
 
 # IntelliJ IDEA
 .idea/
