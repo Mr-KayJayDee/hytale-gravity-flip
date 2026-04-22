@@ -24,6 +24,8 @@ dependencies {
     implementation("com.google.code.gson:gson:2.10.1")
     implementation("org.jetbrains:annotations:24.1.0")
 
+    // Tests need the Hytale Server API (codecs, ExtraInfo, BsonValue) on the classpath.
+    testImplementation("com.hypixel.hytale:Server:$hytaleServerVersion")
     testImplementation("org.junit.jupiter:junit-jupiter:5.10.0")
     testRuntimeOnly("org.junit.platform:junit-platform-launcher")
 }
