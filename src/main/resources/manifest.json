@@ -1,11 +1,20 @@
 {
-  "group": "com.mythlane",
-  "name": "hytale-gravity-flip",
-  "version": "0.1.0",
-  "serverVersion": "2026.03.26-89796e57b",
-  "description": "Inverted gravity zones defined via an in-game wand.",
-  "authors": [
-    { "name": "Mythlane" }
+  "Group": "Mythlane",
+  "Name": "GravityFlip",
+  "Version": "${version}",
+  "Description": "${description}",
+  "Authors": [
+    {
+      "Name": "Mythlane Team",
+      "Email": "contact@mythlane.com",
+      "Url": "https://mythlane.com"
+    }
   ],
-  "main": "com.mythlane.gravityflip.GravityFlipPlugin"
+  "Website": "https://mythlane.com",
+  "Main": "com.mythlane.gravityflip.GravityFlipPlugin",
+  "ServerVersion": "${hytaleServerVersion}",
+  "Dependencies": {},
+  "OptionalDependencies": {},
+  "DisabledByDefault": false,
+  "IncludesAssetPack": false
 }
