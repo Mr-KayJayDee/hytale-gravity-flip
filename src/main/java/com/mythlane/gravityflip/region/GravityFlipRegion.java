@@ -10,13 +10,31 @@ import com.hypixel.hytale.math.vector.Vector3d;
 /**
  * A named axis-aligned region in which gravity is inverted for any entity inside.
  *
- * <p>Persisted as part of {@code GravityFlipConfig} via {@link #CODEC}. The region
- * is stored on disk as three keys:
+ * <p>Persisted as part of {@code GravityFlipConfig} via {@link #CODEC}. The region is stored
+ * on disk as up to 9 keys :
  * <ul>
- *   <li>{@code Name}    — non-null string identifier</li>
- *   <li>{@code Box}     — non-null AABB (composed of two {@code Vector3d} corners)</li>
- *   <li>{@code Enabled} — boolean toggle, default {@code true}</li>
+ *   <li>{@code Name}           — non-null string identifier</li>
+ *   <li>{@code Box}            — non-null AABB (composed of two {@code Vector3d} corners)</li>
+ *   <li>{@code Enabled}        — boolean toggle, default {@code true}</li>
+ *   <li>{@code FallDamage}     — <b>optional</b> (Plan 03-04). Default {@code false}. When
+ *       {@code false}, entities in-region do not suffer fall damage, and post-exit fall
+ *       damage is suppressed for {@code GracePeriodMs} ms (see {@code FallDamageSuppressorSystem}).</li>
+ *   <li>{@code GracePeriodMs}  — <b>optional</b>, default {@code 2500}. Grace window in ms
+ *       after exit during which fall damage remains suppressed.</li>
+ *   <li>{@code VerticalForce}  — <b>optional</b>, default {@code 0.1}. Seed added each tick to
+ *       NPC {@code forceVelocity.y} to activate the inverted gravity path (Plan 03-03).</li>
+ *   <li>{@code AffectPlayers}  — <b>optional</b>, default {@code true}. If {@code false},
+ *       players in-region are NOT flipped.</li>
+ *   <li>{@code AffectNpcs}     — <b>optional</b>, default {@code true}. If {@code false},
+ *       NPCs in-region are NOT flipped / seeded.</li>
+ *   <li>{@code AffectItems}    — <b>optional</b>, default {@code true}. If {@code false},
+ *       item {@code PhysicsValues.invertedGravity} is NOT mutated.</li>
  * </ul>
+ *
+ * <p><b>Back-compat :</b> a legacy {@code regions.json} containing only Name+Box+Enabled
+ * continues to load without error — the codec for the 6 new fields does NOT chain
+ * {@code addValidator(Validators.nonNull())}, which makes them optional in BuilderField
+ * semantics (absence of the BSON key ⇒ setter skipped ⇒ Java default initializer preserved).
  *
  * <p>Note: this build pins {@code com.hypixel.hytale:Server:2026.03.26-89796e57b}, in which
  * {@code Box.min}/{@code Box.max} are {@code com.hypixel.hytale.math.vector.Vector3d}
@@ -38,12 +56,33 @@ public final class GravityFlipRegion {
                             .addValidator(Validators.nonNull()).add()
                     .append(new KeyedCodec<>("Enabled", Codec.BOOLEAN),
                             (r, v) -> r.enabled = v, r -> r.enabled).add()
+                    // --- Plan 03-04 : 6 optional tuning fields (no nonNull validator ⇒ optional) ---
+                    .append(new KeyedCodec<>("FallDamage", Codec.BOOLEAN),
+                            (r, v) -> r.fallDamage = v, r -> r.fallDamage).add()
+                    .append(new KeyedCodec<>("GracePeriodMs", Codec.INTEGER),
+                            (r, v) -> r.gracePeriodMs = v, r -> r.gracePeriodMs).add()
+                    .append(new KeyedCodec<>("VerticalForce", Codec.DOUBLE),
+                            (r, v) -> r.verticalForce = v, r -> r.verticalForce).add()
+                    .append(new KeyedCodec<>("AffectPlayers", Codec.BOOLEAN),
+                            (r, v) -> r.affectPlayers = v, r -> r.affectPlayers).add()
+                    .append(new KeyedCodec<>("AffectNpcs", Codec.BOOLEAN),
+                            (r, v) -> r.affectNpcs = v, r -> r.affectNpcs).add()
+                    .append(new KeyedCodec<>("AffectItems", Codec.BOOLEAN),
+                            (r, v) -> r.affectItems = v, r -> r.affectItems).add()
                     .build();
 
     // Package-private mutable fields written directly by the codec setters.
     String name = "";
     Box box = new Box(new Vector3d(), new Vector3d());
     boolean enabled = true;
+
+    // Plan 03-04 : tuning fields — defaults applied when key absent in BSON.
+    boolean fallDamage = false;
+    int gracePeriodMs = 2500;
+    double verticalForce = 0.1;
+    boolean affectPlayers = true;
+    boolean affectNpcs = true;
+    boolean affectItems = true;
 
     public GravityFlipRegion() {}
 
@@ -62,6 +101,22 @@ public final class GravityFlipRegion {
     public void setName(String n) { this.name = n; }
     public void setBox(Box b) { this.box = b; }
     public void setEnabled(boolean v) { this.enabled = v; }
+
+    // --- Plan 03-04 getters / setters ---
+
+    public boolean isFallDamage() { return fallDamage; }
+    public int getGracePeriodMs() { return gracePeriodMs; }
+    public double getVerticalForce() { return verticalForce; }
+    public boolean isAffectPlayers() { return affectPlayers; }
+    public boolean isAffectNpcs() { return affectNpcs; }
+    public boolean isAffectItems() { return affectItems; }
+
+    public void setFallDamage(boolean v) { this.fallDamage = v; }
+    public void setGracePeriodMs(int v) { this.gracePeriodMs = v; }
+    public void setVerticalForce(double v) { this.verticalForce = v; }
+    public void setAffectPlayers(boolean v) { this.affectPlayers = v; }
+    public void setAffectNpcs(boolean v) { this.affectNpcs = v; }
+    public void setAffectItems(boolean v) { this.affectItems = v; }
 
     /** Convenience accessor for tick-loop / physics consumers in Phase 02-02. */
     public Box asBox() { return box; }

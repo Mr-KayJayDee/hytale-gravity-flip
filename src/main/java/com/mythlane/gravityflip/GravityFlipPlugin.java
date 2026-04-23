@@ -63,8 +63,9 @@ public class GravityFlipPlugin extends JavaPlugin {
         super.start();
         GravityFlipConfig cfg = configHolder.get();
         this.registry = new RegionRegistry(cfg, configHolder);
-        this.gravityApplier = new GravityApplier(th ->
-                getLogger().at(Level.WARNING).withCause(th).log("gravityApply failed"));
+        this.gravityApplier = new GravityApplier(
+                th -> getLogger().at(Level.WARNING).withCause(th).log("gravityApply failed"),
+                msg -> getLogger().at(Level.INFO).log("%s", msg));
         this.tickLoop = new RegionTickLoop(registry, gravityApplier, th ->
                 getLogger().at(Level.WARNING).withCause(th).log("detectTick failed"));
 
