@@ -77,4 +77,26 @@ class GravityApplierDiffTest {
         Set<UUID> view = applier.previouslyInvertedView();
         assertThrows(UnsupportedOperationException.class, () -> view.add(UUID.randomUUID()));
     }
+
+    // NOTE (Rule 3 deviation — Plan 03-02) : les tests suivants ciblent la seam pure
+    // `buildFlaggedDecision(double, double, boolean)` au lieu de `buildPhysicsValuesWithFlag`
+    // parce que le static init de `PhysicsValues` déclenche un `ExceptionInInitializerError`
+    // hors runtime Hytale (dépendance ModuleRegistry). La décomposition pure garantit la
+    // sémantique attendue (mass/drag préservés, flag = target) sans couplage ECS.
+
+    @Test
+    void buildFlaggedDecisionPreservesMassAndDrag() {
+        GravityApplier.FlaggedDecision out = GravityApplier.buildFlaggedDecision(1.5, 0.7, true);
+        assertEquals(1.5, out.mass, 1e-9);
+        assertEquals(0.7, out.drag, 1e-9);
+        assertTrue(out.invertedGravity);
+    }
+
+    @Test
+    void buildFlaggedDecisionIsIdempotentWhenAlreadyTarget() {
+        GravityApplier.FlaggedDecision out = GravityApplier.buildFlaggedDecision(2.0, 0.3, true);
+        assertEquals(2.0, out.mass, 1e-9);
+        assertEquals(0.3, out.drag, 1e-9);
+        assertTrue(out.invertedGravity);
+    }
 }
