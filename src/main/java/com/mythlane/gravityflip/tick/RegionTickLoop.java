@@ -1,6 +1,7 @@
 package com.mythlane.gravityflip.tick;
 
 import com.hypixel.hytale.server.core.universe.world.World;
+import com.mythlane.gravityflip.physics.GravityApplier;
 import com.mythlane.gravityflip.region.RegionRegistry;
 
 import java.util.concurrent.Executors;
@@ -32,9 +33,15 @@ public final class RegionTickLoop {
     private volatile ScheduledFuture<?> future;
     private final Consumer<Throwable> errorHandler;
     private final RegionRegistry registry;
+    private final GravityApplier gravityApplier;
 
     public RegionTickLoop(RegionRegistry registry, Consumer<Throwable> errorHandler) {
+        this(registry, null, errorHandler);
+    }
+
+    public RegionTickLoop(RegionRegistry registry, GravityApplier gravityApplier, Consumer<Throwable> errorHandler) {
         this.registry = registry;
+        this.gravityApplier = gravityApplier;
         this.errorHandler = errorHandler == null ? t -> {} : errorHandler;
         this.scheduler = Executors.newSingleThreadScheduledExecutor(r -> {
             Thread t = new Thread(r, "GravityFlip-Detect");
@@ -65,6 +72,9 @@ public final class RegionTickLoop {
             World w = worldSupplier.get();
             if (w == null) return;
             registry.refreshFor(w);
+            if (gravityApplier != null) {
+                gravityApplier.apply(w, registry.currentSnapshot(w));
+            }
         };
         scheduleGuarded(initialDelayMs, tick);
     }
