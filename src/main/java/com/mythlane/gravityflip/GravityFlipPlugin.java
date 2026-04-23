@@ -15,6 +15,9 @@ import com.mythlane.gravityflip.region.GravityFlipRegion;
 import com.mythlane.gravityflip.region.RegionRegistry;
 import com.mythlane.gravityflip.tick.RegionTickLoop;
 import com.mythlane.gravityflip.viz.RegionVisualizer;
+import com.mythlane.gravityflip.wand.GravityFlipWandInteraction;
+import com.mythlane.gravityflip.wand.WandSelectionStore;
+import com.hypixel.hytale.server.core.modules.interaction.interaction.config.Interaction;
 
 import java.util.concurrent.ScheduledFuture;
 import java.util.logging.Level;
@@ -46,6 +49,7 @@ public class GravityFlipPlugin extends JavaPlugin {
     private GravityApplier gravityApplier;
     private FallDamageGuard fallDamageGuard;
     private RegionVisualizer regionVisualizer;
+    private WandSelectionStore wandSelectionStore;
 
     public GravityFlipPlugin(JavaPluginInit init) {
         super(init);
@@ -69,6 +73,18 @@ public class GravityFlipPlugin extends JavaPlugin {
         getEntityStoreRegistry().registerSystem(new FallDamageSuppressorSystem(
                 fallDamageGuard,
                 th -> getLogger().at(Level.WARNING).withCause(th).log("fallDamageSuppressor handle failed")));
+
+        // Plan 04-01 : Gravity Flip wand.
+        // Interaction binding pattern per 04-00 SPIKE-RESULT (Finding 3) — same shape as
+        // InstancesPlugin.java:158 / ExitInstanceInteraction. The JSON Item at
+        // src/main/resources/Items/gravityflip_wand.json references this Type in
+        // Interactions.Primary / Interactions.Secondary.
+        this.wandSelectionStore = new WandSelectionStore();
+        GravityFlipWandInteraction.bindStore(this.wandSelectionStore);
+        getCodecRegistry(Interaction.CODEC).register(
+                "GravityFlipWand",
+                GravityFlipWandInteraction.class,
+                GravityFlipWandInteraction.CODEC);
     }
 
     @Override
@@ -150,6 +166,14 @@ public class GravityFlipPlugin extends JavaPlugin {
 
     /** Exposed for Phase 3 (gravity physics) and Phase 4 (commands). */
     public RegionRegistry regions() { return registry; }
+
+    /**
+     * Per-player wand selection store. Populated by
+     * {@link GravityFlipWandInteraction}; consumed by
+     * {@code /gravityflip define} (Phase 04-02+).
+     * <p>Returns {@code null} until {@link #setup()} has run.
+     */
+    public WandSelectionStore wandSelections() { return wandSelectionStore; }
 
     /**
      * Accessor for the region config holder. <strong>SAVE CONTRACT:</strong> any

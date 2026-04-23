@@ -1,0 +1,16 @@
+{
+  "Icon": "Torch_Fire",
+  "TranslationProperties": {
+    "Translation": "Gravity Flip Wand"
+  },
+  "ResourceType": "Utility",
+  "MaxStackSize": 1,
+  "Interactions": {
+    "Primary": {
+      "Type": "GravityFlipWand"
+    },
+    "Secondary": {
+      "Type": "GravityFlipWand"
+    }
+  }
+}
