@@ -3,6 +3,7 @@ package com.mythlane.gravityflip.tick;
 import com.hypixel.hytale.server.core.universe.world.World;
 import com.mythlane.gravityflip.physics.GravityApplier;
 import com.mythlane.gravityflip.region.RegionRegistry;
+import com.mythlane.gravityflip.viz.RegionVisualizer;
 
 import java.util.concurrent.Executors;
 import java.util.concurrent.ScheduledExecutorService;
@@ -34,14 +35,21 @@ public final class RegionTickLoop {
     private final Consumer<Throwable> errorHandler;
     private final RegionRegistry registry;
     private final GravityApplier gravityApplier;
+    private final RegionVisualizer regionVisualizer;
 
     public RegionTickLoop(RegionRegistry registry, Consumer<Throwable> errorHandler) {
-        this(registry, null, errorHandler);
+        this(registry, null, null, errorHandler);
     }
 
     public RegionTickLoop(RegionRegistry registry, GravityApplier gravityApplier, Consumer<Throwable> errorHandler) {
+        this(registry, gravityApplier, null, errorHandler);
+    }
+
+    public RegionTickLoop(RegionRegistry registry, GravityApplier gravityApplier,
+                          RegionVisualizer regionVisualizer, Consumer<Throwable> errorHandler) {
         this.registry = registry;
         this.gravityApplier = gravityApplier;
+        this.regionVisualizer = regionVisualizer;
         this.errorHandler = errorHandler == null ? t -> {} : errorHandler;
         this.scheduler = Executors.newSingleThreadScheduledExecutor(r -> {
             Thread t = new Thread(r, "GravityFlip-Detect");
@@ -74,6 +82,9 @@ public final class RegionTickLoop {
             registry.refreshFor(w);
             if (gravityApplier != null) {
                 gravityApplier.apply(w, registry.currentSnapshot(w));
+            }
+            if (regionVisualizer != null) {
+                regionVisualizer.visualize(w, registry.currentSnapshot(w));
             }
         };
         scheduleGuarded(initialDelayMs, tick);
