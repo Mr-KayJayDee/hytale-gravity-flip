@@ -88,6 +88,11 @@ public final class GravityFlipRegion {
                             (r, v) -> r.visualRefreshMs = v, r -> r.visualRefreshMs).add()
                     .append(new KeyedCodec<>("VisualOpacity", Codec.DOUBLE),
                             (r, v) -> r.visualOpacity = v, r -> r.visualOpacity).add()
+                    // --- Plan 03-06 : 2 optional particle-mode fields ---
+                    .append(new KeyedCodec<>("VisualParticleId", Codec.STRING),
+                            (r, v) -> r.visualParticleId = v, r -> r.visualParticleId).add()
+                    .append(new KeyedCodec<>("VisualParticleDensity", Codec.DOUBLE),
+                            (r, v) -> r.visualParticleDensity = v, r -> r.visualParticleDensity).add()
                     .build();
 
     // Package-private mutable fields written directly by the codec setters.
@@ -108,6 +113,11 @@ public final class GravityFlipRegion {
     String visualMode = "Outline";
     int visualRefreshMs = 1000;
     double visualOpacity = 0.5;
+
+    // Plan 03-06 : particle-mode fields — defaults chosen after Task 1 dump
+    // (Dust_Sparkles_Fine, density 1.0 particle/m on each of the 12 AABB edges).
+    String visualParticleId = "Dust_Sparkles_Fine";
+    double visualParticleDensity = 1.0;
 
     public GravityFlipRegion() {}
 
@@ -154,6 +164,14 @@ public final class GravityFlipRegion {
     public void setVisualMode(String v) { this.visualMode = v; }
     public void setVisualRefreshMs(int v) { this.visualRefreshMs = v; }
     public void setVisualOpacity(double v) { this.visualOpacity = v; }
+
+    // --- Plan 03-06 getters / setters ---
+
+    public String getVisualParticleId() { return visualParticleId; }
+    public double getVisualParticleDensity() { return visualParticleDensity; }
+
+    public void setVisualParticleId(String v) { this.visualParticleId = v; }
+    public void setVisualParticleDensity(double v) { this.visualParticleDensity = v; }
 
     /** Convenience accessor for tick-loop / physics consumers in Phase 02-02. */
     public Box asBox() { return box; }
