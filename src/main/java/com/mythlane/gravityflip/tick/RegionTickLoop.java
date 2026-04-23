@@ -1,7 +1,6 @@
 package com.mythlane.gravityflip.tick;
 
 import com.hypixel.hytale.server.core.universe.world.World;
-import com.mythlane.gravityflip.debug.RegionEnterNotifier;
 import com.mythlane.gravityflip.physics.GravityApplier;
 import com.mythlane.gravityflip.region.RegionRegistry;
 import com.mythlane.gravityflip.viz.RegionVisualizer;
@@ -37,7 +36,6 @@ public final class RegionTickLoop {
     private final RegionRegistry registry;
     private final GravityApplier gravityApplier;
     private final RegionVisualizer regionVisualizer;
-    private volatile RegionEnterNotifier enterNotifier;
 
     public RegionTickLoop(RegionRegistry registry, Consumer<Throwable> errorHandler) {
         this(registry, null, null, errorHandler);
@@ -88,9 +86,6 @@ public final class RegionTickLoop {
             if (regionVisualizer != null) {
                 regionVisualizer.visualize(w, registry.currentSnapshot(w));
             }
-            if (enterNotifier != null) {
-                enterNotifier.tick(w);
-            }
         };
         scheduleGuarded(initialDelayMs, tick);
     }
@@ -120,7 +115,4 @@ public final class RegionTickLoop {
     }
 
     public ScheduledFuture<?> future() { return future; }
-
-    /** Debug-only: branche un {@link RegionEnterNotifier} appelé après visualize() chaque tick. */
-    public void setEnterNotifier(RegionEnterNotifier notifier) { this.enterNotifier = notifier; }
 }
