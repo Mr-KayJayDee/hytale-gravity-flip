@@ -29,6 +29,16 @@ import com.hypixel.hytale.math.vector.Vector3d;
  *       NPCs in-region are NOT flipped / seeded.</li>
  *   <li>{@code AffectItems}    — <b>optional</b>, default {@code true}. If {@code false},
  *       item {@code PhysicsValues.invertedGravity} is NOT mutated.</li>
+ *   <li>{@code VisualColor}    — <b>optional</b> (Plan 03-05). Default {@code "#00FFFF"} (cyan).
+ *       Hex string {@code #RRGGBB} rendered as debug cube color. Fallback to cyan on invalid hex
+ *       (parsing + validation lives in {@code RegionVisualizer}, NOT here).</li>
+ *   <li>{@code VisualMode}     — <b>optional</b>, default {@code "Outline"}. One of
+ *       {@code "Outline"} / {@code "Faces"} / {@code "Both"} / {@code "None"}. Unknown value
+ *       falls back to {@code "Outline"}.</li>
+ *   <li>{@code VisualRefreshMs} — <b>optional</b>, default {@code 1000}. Emission period in ms
+ *       for the debug shape (refresh cadence ; TTL = refreshMs * 1.2 to avoid flicker).</li>
+ *   <li>{@code VisualOpacity}  — <b>optional</b>, default {@code 0.5}. Cube opacity in
+ *       {@code [0.0, 1.0]} (clamped in {@code RegionVisualizer}).</li>
  * </ul>
  *
  * <p><b>Back-compat :</b> a legacy {@code regions.json} containing only Name+Box+Enabled
@@ -69,6 +79,15 @@ public final class GravityFlipRegion {
                             (r, v) -> r.affectNpcs = v, r -> r.affectNpcs).add()
                     .append(new KeyedCodec<>("AffectItems", Codec.BOOLEAN),
                             (r, v) -> r.affectItems = v, r -> r.affectItems).add()
+                    // --- Plan 03-05 : 4 optional visualization fields ---
+                    .append(new KeyedCodec<>("VisualColor", Codec.STRING),
+                            (r, v) -> r.visualColor = v, r -> r.visualColor).add()
+                    .append(new KeyedCodec<>("VisualMode", Codec.STRING),
+                            (r, v) -> r.visualMode = v, r -> r.visualMode).add()
+                    .append(new KeyedCodec<>("VisualRefreshMs", Codec.INTEGER),
+                            (r, v) -> r.visualRefreshMs = v, r -> r.visualRefreshMs).add()
+                    .append(new KeyedCodec<>("VisualOpacity", Codec.DOUBLE),
+                            (r, v) -> r.visualOpacity = v, r -> r.visualOpacity).add()
                     .build();
 
     // Package-private mutable fields written directly by the codec setters.
@@ -83,6 +102,12 @@ public final class GravityFlipRegion {
     boolean affectPlayers = true;
     boolean affectNpcs = true;
     boolean affectItems = true;
+
+    // Plan 03-05 : visualization fields — defaults applied when key absent in BSON.
+    String visualColor = "#00FFFF";
+    String visualMode = "Outline";
+    int visualRefreshMs = 1000;
+    double visualOpacity = 0.5;
 
     public GravityFlipRegion() {}
 
@@ -117,6 +142,18 @@ public final class GravityFlipRegion {
     public void setAffectPlayers(boolean v) { this.affectPlayers = v; }
     public void setAffectNpcs(boolean v) { this.affectNpcs = v; }
     public void setAffectItems(boolean v) { this.affectItems = v; }
+
+    // --- Plan 03-05 getters / setters ---
+
+    public String getVisualColor() { return visualColor; }
+    public String getVisualMode() { return visualMode; }
+    public int getVisualRefreshMs() { return visualRefreshMs; }
+    public double getVisualOpacity() { return visualOpacity; }
+
+    public void setVisualColor(String v) { this.visualColor = v; }
+    public void setVisualMode(String v) { this.visualMode = v; }
+    public void setVisualRefreshMs(int v) { this.visualRefreshMs = v; }
+    public void setVisualOpacity(double v) { this.visualOpacity = v; }
 
     /** Convenience accessor for tick-loop / physics consumers in Phase 02-02. */
     public Box asBox() { return box; }
