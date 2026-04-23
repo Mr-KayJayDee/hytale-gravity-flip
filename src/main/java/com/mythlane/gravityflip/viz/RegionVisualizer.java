@@ -73,7 +73,7 @@ public final class RegionVisualizer {
     static final int MIN_REFRESH_MS = 100;
 
     /** Fallback asset-id lorsqu'une VisualParticleId invalide est détectée. */
-    public static final String DEFAULT_PARTICLE_ID = "Dust_Sparkles_Fine";
+    public static final String DEFAULT_PARTICLE_ID = "Torch_Fire";
 
     /** Testability: DebugUtils emitter injectable (prod = {@link DebugUtils#add} wrapper). */
     @FunctionalInterface
@@ -111,7 +111,7 @@ public final class RegionVisualizer {
                         1.0f,   // default scale
                         null);  // no color override
                 for (PlayerRef playerRef : world.getPlayerRefs()) {
-                    playerRef.getPacketHandler().write((ToClientPacket) packet);
+                    playerRef.getPacketHandler().writeNoCache(packet);
                 }
             };
 
@@ -126,6 +126,8 @@ public final class RegionVisualizer {
     private final Map<String, Long> lastEmitMs = new ConcurrentHashMap<>();
     /** Ids déjà warned comme invalides — évite le log-spam par tick. */
     private final KeySetView<String, Boolean> warnedInvalidIds = ConcurrentHashMap.newKeySet();
+    /** Memoisation de resolveParticleId : requested id → resolved id (valid or fallback). */
+    private final Map<String, String> resolvedIdCache = new ConcurrentHashMap<>();
 
     public RegionVisualizer(Consumer<Throwable> errorHandler) {
         this(errorHandler, DEFAULT_DEBUG_EMITTER, DEFAULT_PARTICLE_EMITTER,
@@ -240,20 +242,27 @@ public final class RegionVisualizer {
         if (requested == null || requested.isEmpty()) {
             return DEFAULT_PARTICLE_ID;
         }
+        String cached = resolvedIdCache.get(requested);
+        if (cached != null) return cached;
+        String resolved;
         try {
             if (ParticleSystem.getAssetMap().getAsset(requested) != null) {
-                return requested;
+                resolved = requested;
+            } else {
+                if (warnedInvalidIds.add(requested)) {
+                    java.util.logging.Logger.getLogger(RegionVisualizer.class.getName())
+                            .warning("[RegionVisualizer] Unknown VisualParticleId '" + requested
+                                    + "' — falling back to '" + DEFAULT_PARTICLE_ID + "'");
+                }
+                resolved = DEFAULT_PARTICLE_ID;
             }
         } catch (Throwable th) {
-            // AssetMap indisponible (tests hors serveur) — fail-open.
+            // AssetMap indisponible (tests hors serveur) — fail-open sans caching
+            // (le premier appel prod bootera le cache avec la valeur définitive).
             return requested;
         }
-        if (warnedInvalidIds.add(requested)) {
-            errorHandler.accept(new IllegalArgumentException(
-                    "[RegionVisualizer] Unknown VisualParticleId '" + requested
-                            + "' — falling back to '" + DEFAULT_PARTICLE_ID + "'"));
-        }
-        return DEFAULT_PARTICLE_ID;
+        resolvedIdCache.put(requested, resolved);
+        return resolved;
     }
 
     /** Clear immédiat de toutes les shapes debug côté clients (appelé au shutdown). */

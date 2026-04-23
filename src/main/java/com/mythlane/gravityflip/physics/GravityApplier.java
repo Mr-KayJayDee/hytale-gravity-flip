@@ -48,9 +48,13 @@ import java.util.function.Consumer;
  *       filter BEFORE any wake / cmdBuf flip ; {@code VerticalForce} replaces the hardcoded 0.1.</li>
  *   <li>{@link FallDamageGuard} notified on entry (pass 1) and exit (pass 2) with the
  *       first-matched region to drive {@link FallDamageSuppressorSystem}.</li>
- *   <li>Debug throttle logs {@code [DBG tick=...]} removed. One-shot {@code [DBG npc.woken]}
- *       and {@code [DBG npc.ctrlNull]} preserved — useful when diagnosing new NPC role classes.</li>
  * </ul>
+ *
+ * <p><b>Hotpath note:</b> Pass 1 (flip) and Pass 2 (restore) each iterate
+ * {@code forEachEntityParallel}. They CANNOT be fused: restore requires the complete
+ * {@code currentlyInRegion} set (computed during Pass 1) to diff against
+ * {@code previouslyInverted}. Merging would either miss restores or double-visit
+ * entities with inconsistent per-chunk state.
  *
  * <p><b>Multi-region precedence :</b> for an entity simultaneously inside N regions, the FIRST
  * region encountered in the iteration of {@code snapshot.byRegion().keySet()} (Java insertion
@@ -147,23 +151,14 @@ public final class GravityApplier {
     private final ConcurrentHashMap<UUID, GravityFlipRegion> lastKnownRegion = new ConcurrentHashMap<>();
 
     private final Consumer<Throwable> errorHandler;
-    private final Consumer<String> infoHandler;
     private final FallDamageGuard guard;
 
-    /** One-shot per-UUID log tracking (diagnostic prod) — retained after Plan 03-04 cleanup. */
-    private final Set<UUID> loggedNpcUuids = ConcurrentHashMap.newKeySet();
-
     public GravityApplier(Consumer<Throwable> errorHandler) {
-        this(errorHandler, null, new FallDamageGuard());
+        this(errorHandler, new FallDamageGuard());
     }
 
-    public GravityApplier(Consumer<Throwable> errorHandler, Consumer<String> infoHandler) {
-        this(errorHandler, infoHandler, new FallDamageGuard());
-    }
-
-    public GravityApplier(Consumer<Throwable> errorHandler, Consumer<String> infoHandler, FallDamageGuard guard) {
+    public GravityApplier(Consumer<Throwable> errorHandler, FallDamageGuard guard) {
         this.errorHandler = errorHandler == null ? t -> {} : errorHandler;
-        this.infoHandler = infoHandler == null ? m -> {} : infoHandler;
         this.guard = guard == null ? new FallDamageGuard() : guard;
     }
 
@@ -378,20 +373,9 @@ public final class GravityApplier {
         if (npc != null) {
             try {
                 Role role = npc.getRole();
-                if (role == null) {
-                    // rôle non résolu — rien à faire, no-op
-                } else {
+                if (role != null) {
                     MotionController active = role.getActiveMotionController();
-                    if (active == null) {
-                        // log one-shot : rôle non-null mais controller null (utile diag prod)
-                        UUIDComponent uc = null;
-                        try { uc = chunk.getComponent(index, uuidType()); } catch (Throwable ignored) {}
-                        if (uc != null && loggedNpcUuids.add(uc.getUuid())) {
-                            infoHandler.accept(String.format(
-                                "[DBG npc.ctrlNull] uuid=%s roleClass=%s",
-                                uc.getUuid(), role.getClass().getName()));
-                        }
-                    } else {
+                    if (active != null) {
                         active.updatePhysicsValues(targetValues);
 
                         // Plan 03-04 : seed forceVelocity.y paramétré par VerticalForce (remplace
@@ -406,15 +390,6 @@ public final class GravityApplier {
                             } catch (Throwable th) {
                                 errorHandler.accept(th);
                             }
-                        }
-
-                        // log one-shot : première fois qu'on voit cet UUID NPC
-                        UUIDComponent uc = null;
-                        try { uc = chunk.getComponent(index, uuidType()); } catch (Throwable ignored) {}
-                        if (uc != null && loggedNpcUuids.add(uc.getUuid())) {
-                            infoHandler.accept(String.format(
-                                "[DBG npc.woken] uuid=%s controllerClass=%s roleClass=%s targetFlag=%s",
-                                uc.getUuid(), active.getClass().getName(), role.getClass().getName(), targetFlag));
                         }
                     }
                 }

@@ -114,10 +114,11 @@ public final class GravityFlipRegion {
     int visualRefreshMs = 1000;
     double visualOpacity = 0.5;
 
-    // Plan 03-06 : particle-mode fields — defaults chosen after Task 1 dump
-    // (Dust_Sparkles_Fine, density 1.0 particle/m on each of the 12 AABB edges).
-    String visualParticleId = "Dust_Sparkles_Fine";
-    double visualParticleDensity = 1.0;
+    // Plan 03-06 : particle-mode fields — default switched to Torch_Fire after UAT
+    // showed Dust_Sparkles_Fine is invisible in-world. Torch_Fire is a persistent flame
+    // that renders reliably at any altitude. Density 0.3 = ~12 points per 40m edge.
+    String visualParticleId = "Torch_Fire";
+    double visualParticleDensity = 0.3;
 
     public GravityFlipRegion() {}
 

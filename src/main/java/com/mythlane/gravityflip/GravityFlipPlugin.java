@@ -7,6 +7,7 @@ import com.hypixel.hytale.server.core.universe.world.World;
 import com.hypixel.hytale.server.core.util.Config;
 import com.mythlane.gravityflip.command.DumpParticlesCommand;
 import com.mythlane.gravityflip.config.GravityFlipConfig;
+import com.mythlane.gravityflip.debug.RegionEnterNotifier;
 import com.mythlane.gravityflip.physics.FallDamageGuard;
 import com.mythlane.gravityflip.physics.FallDamageSuppressorSystem;
 import com.mythlane.gravityflip.physics.GravityApplier;
@@ -67,8 +68,6 @@ public class GravityFlipPlugin extends JavaPlugin {
         getEntityStoreRegistry().registerSystem(new FallDamageSuppressorSystem(
                 fallDamageGuard,
                 th -> getLogger().at(Level.WARNING).withCause(th).log("fallDamageSuppressor handle failed")));
-
-        getLogger().at(Level.INFO).log("Gravity Flip enabled");
     }
 
     @Override
@@ -78,12 +77,20 @@ public class GravityFlipPlugin extends JavaPlugin {
         this.registry = new RegionRegistry(cfg, configHolder);
         this.gravityApplier = new GravityApplier(
                 th -> getLogger().at(Level.WARNING).withCause(th).log("gravityApply failed"),
-                msg -> getLogger().at(Level.INFO).log("%s", msg),
                 fallDamageGuard);
         this.regionVisualizer = new RegionVisualizer(
                 th -> getLogger().at(Level.WARNING).withCause(th).log("regionVisualize failed"));
         this.tickLoop = new RegionTickLoop(registry, gravityApplier, regionVisualizer, th ->
                 getLogger().at(Level.WARNING).withCause(th).log("detectTick failed"));
+
+        // Debug enter/exit notifier — opt-in via env var GRAVITYFLIP_DEBUG_NOTIFY (or sysprop
+        // gravityflip.debugNotify). Emits chat + INFO log on every region transition. Off by
+        // default to keep prod chat/logs clean.
+        if (isDebugNotifyEnabled()) {
+            this.tickLoop.setEnterNotifier(new RegionEnterNotifier(registry,
+                    th -> getLogger().at(Level.WARNING).withCause(th).log("regionEnterNotify failed"),
+                    msg -> getLogger().at(Level.INFO).log("%s", msg)));
+        }
 
         // Lazy world resolution — see setup() comment.
         this.tickLoop.startWithDelay(2_000L, () -> {
@@ -120,6 +127,21 @@ public class GravityFlipPlugin extends JavaPlugin {
                         .log("ParticleSystem dump failed");
             }
         }
+    }
+
+    /**
+     * Env var {@code GRAVITYFLIP_DEBUG_NOTIFY=1} or sysprop {@code -Dgravityflip.debugNotify=true}
+     * enables the chat + log enter/exit notifier. Off by default — debug tool only.
+     */
+    private static boolean isDebugNotifyEnabled() {
+        return truthy(System.getenv("GRAVITYFLIP_DEBUG_NOTIFY"))
+                || truthy(System.getProperty("gravityflip.debugNotify"));
+    }
+
+    private static boolean truthy(String v) {
+        if (v == null) return false;
+        String s = v.trim().toLowerCase();
+        return s.equals("1") || s.equals("true") || s.equals("yes") || s.equals("on");
     }
 
     @Override

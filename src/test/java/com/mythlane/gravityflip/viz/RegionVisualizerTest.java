@@ -116,8 +116,8 @@ class RegionVisualizerTest {
         // Defaults must match the codec's documented defaults (03-06).
         GravityFlipRegion r = new GravityFlipRegion("x",
                 new Box(new Vector3d(0, 0, 0), new Vector3d(1, 1, 1)), true);
-        assertEquals("Dust_Sparkles_Fine", r.getVisualParticleId());
-        assertEquals(1.0, r.getVisualParticleDensity(), 1e-9);
+        assertEquals("Torch_Fire", r.getVisualParticleId());
+        assertEquals(0.3, r.getVisualParticleDensity(), 1e-9);
     }
 
     // ---------- matrixFromBox ----------
