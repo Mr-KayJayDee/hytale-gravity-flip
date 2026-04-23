@@ -48,6 +48,9 @@ desktop.ini
 *.log
 logs/
 
+# Decompilation + local tooling (cfr.jar, server jar, decompiled sources)
+.tools/
+
 # Secrets / local env
 .env
 .env.local
