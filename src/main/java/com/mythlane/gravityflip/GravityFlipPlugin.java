@@ -23,25 +23,11 @@ import com.hypixel.hytale.server.core.modules.interaction.interaction.config.Int
 import java.util.concurrent.ScheduledFuture;
 import java.util.logging.Level;
 
-/**
- * Entry point for the Gravity Flip plugin.
- *
- * <p>Extends {@link JavaPlugin} from the resolved Hytale Server API
- * ({@code com.hypixel.hytale:Server:2026.03.26-89796e57b}). Lifecycle hooks
- * for this version are {@code setup()} / {@code shutdown()} (not the legacy
- * {@code onEnable()} / {@code onDisable()}). See
- * {@code .planning/phases/01-scaffold-load/JAVAPLUGIN_RESOLUTION.md} for the
- * empirical resolution.
- */
+/** Entry point for the Gravity Flip plugin (Hytale Server API setup/shutdown lifecycle). */
 public class GravityFlipPlugin extends JavaPlugin {
 
-    /**
-     * Persisted region store, materialised on disk as
-     * {@code <dataDirectory>/regions.json} (i.e. {@code Plugins/GravityFlip/regions.json}).
-     *
-     * <p>The named {@code withConfig(name, codec)} overload is REQUIRED — the
-     * 1-arg overload hardcodes the filename to {@code config.json}.
-     */
+    // Persisted region store at <dataDirectory>/regions.json. The named withConfig(name, codec)
+    // overload is REQUIRED — the 1-arg overload hardcodes the filename to config.json.
     private final Config<GravityFlipConfig> configHolder =
             withConfig("regions", GravityFlipConfig.CODEC);
 
@@ -58,28 +44,18 @@ public class GravityFlipPlugin extends JavaPlugin {
 
     @Override
     protected void setup() {
-        // NOTE: do NOT call configHolder.get() here — it blocks until preLoad() completes.
-        // Safe call sites are start() and any later lifecycle phase (incl. tick loop).
+        // Do NOT call configHolder.get() here — it blocks until preLoad() completes.
+        // Safe call sites are start() and any later lifecycle phase.
         //
-        // World acquisition note (Phase 02-02): the plan called for a PrepareUniverseEvent
-        // listener that stashes a World reference. Empirically, PrepareUniverseEvent
-        // (com.hypixel.hytale.server.core.event.events.PrepareUniverseEvent) only carries
-        // a WorldConfigProvider — it does NOT expose a Universe or World. We therefore use
-        // a Supplier<World> that resolves Universe.get().getDefaultWorld() lazily on each
-        // tick (matching the MythWorld WorldBorderManager precedent). Until the universe
-        // is ready, the supplier returns null and the tick is a no-op.
-        // Plan 03-04 : enregistrer le FallDamageSuppressorSystem DANS setup() (fenêtre ECS
-        // de registration). Pattern identique à FlockPlugin.java → entityStoreRegistry.registerSystem(...).
+        // World acquisition: PrepareUniverseEvent only exposes a WorldConfigProvider, not a
+        // Universe/World. We use a Supplier<World> that resolves Universe.get().getDefaultWorld()
+        // lazily on each tick; until the universe is ready, the supplier returns null and the
+        // tick is a no-op.
         this.fallDamageGuard = new FallDamageGuard();
         getEntityStoreRegistry().registerSystem(new FallDamageSuppressorSystem(
                 fallDamageGuard,
                 th -> getLogger().at(Level.WARNING).withCause(th).log("fallDamageSuppressor handle failed")));
 
-        // Plan 04-01 : Gravity Flip wand.
-        // Interaction binding pattern per 04-00 SPIKE-RESULT (Finding 3) — same shape as
-        // InstancesPlugin.java:158 / ExitInstanceInteraction. The JSON Item at
-        // src/main/resources/Items/gravityflip_wand.json references this Type in
-        // Interactions.Primary / Interactions.Secondary.
         this.wandSelectionStore = new WandSelectionStore();
         GravityFlipWandInteraction.bindStore(this.wandSelectionStore);
         getCodecRegistry(Interaction.CODEC).register(
@@ -107,25 +83,20 @@ public class GravityFlipPlugin extends JavaPlugin {
         this.tickLoop = new RegionTickLoop(registry, gravityApplier, regionVisualizer, th ->
                 getLogger().at(Level.WARNING).withCause(th).log("detectTick failed"));
 
-        // Lazy world resolution — see setup() comment.
         this.tickLoop.startWithDelay(2_000L, () -> {
             Universe u = Universe.get();
             return u == null ? null : u.getDefaultWorld();
         });
 
-        // TaskRegistry registration: registerTask only accepts ScheduledFuture<Void>; the
-        // scheduler returns ScheduledFuture<?>. Cast via raw types per Mythlane idiom; the
-        // try/catch falls back to manual shutdown() if registration fails (deterministic
-        // either way because shutdown() always invokes tickLoop.stop()).
+        // TaskRegistry.registerTask only accepts ScheduledFuture<Void>; the scheduler returns
+        // ScheduledFuture<?>. Cast via raw types; the fallback keeps teardown deterministic
+        // because shutdown() always invokes tickLoop.stop().
         try {
             @SuppressWarnings({"unchecked", "rawtypes"})
             ScheduledFuture<Void> vf = (ScheduledFuture) tickLoop.future();
             getTaskRegistry().registerTask(vf);
         } catch (Throwable ignored) { /* manual shutdown() fallback */ }
 
-        // Plan 04-02 : enregistrer la commande racine /gravityflip + sous-commande `wand`.
-        // Pattern : CommandRegistry.register(...) ajoute automatiquement un shutdownTask qui
-        // unregister au teardown (cf. CommandRegistry base class). Pas de cleanup manuel.
         getCommandRegistry().registerCommand(new GravityFlipCommand(this));
 
         getLogger().at(Level.INFO).log(
@@ -135,28 +106,22 @@ public class GravityFlipPlugin extends JavaPlugin {
 
     @Override
     protected void shutdown() {
-        // Plan 03-05 : clear des debug shapes cote clients AVANT tickLoop.stop().
-        // Si l'Universe est deja fermee, world==null => shapes expireront via TTL (acceptable).
+        // Clear debug shapes on clients BEFORE stopping the tick loop. If the universe is already
+        // torn down, world==null and shapes will expire via TTL (acceptable).
         if (regionVisualizer != null) {
             Universe u = Universe.get();
             World w = (u == null) ? null : u.getDefaultWorld();
             if (w != null) regionVisualizer.clearAll(w);
         }
-        // Stop the detector BEFORE super.shutdown() so no tick races plugin teardown.
+        // Stop the detector BEFORE super.shutdown() so no tick races the plugin teardown.
         if (tickLoop != null) tickLoop.stop();
-        // No auto-save contract: any mutation made during the session must already
-        // have been persisted via configHolder().save() by the command handler that
-        // performed it. See configHolder() javadoc.
+        // No auto-save contract: mutations made during the session must already have been
+        // persisted via configHolder().save() by the command handler that performed them.
         getLogger().at(Level.INFO).log("Gravity Flip disabled");
         super.shutdown();
     }
 
-    /**
-     * Showcase zone seeded on first run (when {@code regions.json} is absent or empty).
-     * 10×20×10 box at {@code (0,100,0)..(10,120,10)} with Torch_Fire particles and a
-     * gentle upward force — lets a fresh install demonstrate the feature immediately.
-     * Users are free to edit or delete this zone via {@code regions.json}.
-     */
+    /** Showcase zone seeded on first run (10x20x10 box at (0,100,0)..(10,120,10) with Torch_Fire particles). */
     private static GravityFlipRegion buildShowcaseRegion() {
         GravityFlipRegion r = new GravityFlipRegion(
                 "demo-gravity-flip",
@@ -170,25 +135,17 @@ public class GravityFlipPlugin extends JavaPlugin {
         return r;
     }
 
-    /** Exposed for Phase 3 (gravity physics) and Phase 4 (commands). */
+    /** Exposes the region registry to commands and physics code. */
     public RegionRegistry regions() { return registry; }
 
-    /**
-     * Per-player wand selection store. Populated by
-     * {@link GravityFlipWandInteraction}; consumed by
-     * {@code /gravityflip define} (Phase 04-02+).
-     * <p>Returns {@code null} until {@link #setup()} has run.
-     */
+    /** Per-player wand selection store; returns null until {@link #setup()} has run. */
     public WandSelectionStore wandSelections() { return wandSelectionStore; }
 
     /**
-     * Accessor for the region config holder. <strong>SAVE CONTRACT:</strong> any
-     * caller that mutates {@code configHolder().get().getRegions()} MUST call
-     * {@code configHolder().save()} afterwards. There is no lifecycle hook that
-     * auto-saves on shutdown. {@code Config.get()} returns a SHARED MUTABLE
-     * reference; concurrent writers corrupt state — Phase 02-02's
-     * {@code RegionRegistry} snapshots it into an {@code AtomicReference} for
-     * tick-loop reads.
+     * Accessor for the region config holder. SAVE CONTRACT: any caller that mutates
+     * {@code configHolder().get().getRegions()} MUST call {@code configHolder().save()} afterwards.
+     * {@code Config.get()} returns a SHARED MUTABLE reference; concurrent writers corrupt state —
+     * {@code RegionRegistry} snapshots it into an {@code AtomicReference} for tick-loop reads.
      */
     public Config<GravityFlipConfig> configHolder() {
         return configHolder;

@@ -7,40 +7,19 @@ import java.util.ArrayList;
 import java.util.List;
 
 /**
- * Plan 03-06 Task 2 — helper pur qui génère la liste des points d'émission de
- * particules le long des 12 arêtes d'une {@link Box} AABB, sans aucune
- * dépendance sur {@code World} (testable en JVM standard).
- *
- * <p><b>Contract:</b> {@link #edgePoints(Box, double)} retourne une liste de
- * {@link Vector3d} répartis uniformément sur les 12 arêtes de la box, avec les
- * 8 coins inclus exactement une fois (déduplication inter-arêtes). Les 4 arêtes
- * verticales, les 4 arêtes du plancher (Y=minY) et les 4 arêtes du plafond
- * (Y=maxY) sont couvertes — aucune diagonale, aucun point intérieur.
- *
- * <p><b>Density:</b> particules par mètre. Pour chaque arête de longueur {@code L}
- * on émet {@code max(2, ceil(L * density))} points uniformément espacés,
- * endpoints inclus. {@code density} est clampé à {@code [0.1, 10.0]} pour borner
- * la charge réseau (threat : valeur pathologique type 10 000 → DoS clients).
- *
- * <p><b>Dédup des coins :</b> les 12 arêtes partagent leurs endpoints ; on
- * émet chaque coin exactement 1 fois en excluant l'endpoint "fin" de chaque
- * arête et en n'émettant les 8 coins qu'une fois via un parcours explicite.
+ * Generates evenly-distributed emission points along the 12 edges of an AABB, with the 8 corners
+ * included exactly once. Pure helper with no World dependency (JVM-testable).
  */
 public final class ParticleEdgeEmitter {
 
-    /** Plancher de densité (particules/m) — évite density ≤ 0 qui produirait l'ensemble vide. */
+    /** Density floor (particles/m) — prevents density <= 0 from producing the empty set. */
     public static final double MIN_DENSITY = 0.1;
-    /** Plafond de densité (particules/m) — borne la charge réseau par box. */
+    /** Density ceiling (particles/m) — bounds network load against pathological values. */
     public static final double MAX_DENSITY = 10.0;
 
     private ParticleEdgeEmitter() {}
 
-    /**
-     * @param box     la box dont on veut matérialiser les 12 arêtes.
-     * @param density particules/mètre (clampé à {@code [0.1, 10.0]}).
-     * @return liste de points uniformément répartis sur les 12 arêtes, 8 coins
-     *         dédupliqués. Jamais null. Taille ≥ 8.
-     */
+    /** Returns edge-points for the given box (8 deduped corners + interior points), density clamped to [0.1, 10]. */
     public static List<Vector3d> edgePoints(Box box, double density) {
         double d = clamp(density, MIN_DENSITY, MAX_DENSITY);
 
@@ -49,7 +28,7 @@ public final class ParticleEdgeEmitter {
 
         List<Vector3d> out = new ArrayList<>();
 
-        // 1) Émettre explicitement les 8 coins (dédupliqués par construction).
+        // 1) Emit the 8 corners once.
         double[][] corners = new double[][] {
                 {x0, y0, z0}, {x1, y0, z0}, {x0, y0, z1}, {x1, y0, z1},
                 {x0, y1, z0}, {x1, y1, z0}, {x0, y1, z1}, {x1, y1, z1},
@@ -58,18 +37,15 @@ public final class ParticleEdgeEmitter {
             out.add(new Vector3d(c[0], c[1], c[2]));
         }
 
-        // 2) Pour chaque arête, émettre les points INTÉRIEURS (sans endpoints).
-        // 4 arêtes bas (Y=y0) : varient sur X ou Z.
+        // 2) Emit interior points (without endpoints) for each of the 12 edges.
         addInteriorLineX(out, x0, x1, y0, z0, d);
         addInteriorLineX(out, x0, x1, y0, z1, d);
         addInteriorLineZ(out, x0, y0, z0, z1, d);
         addInteriorLineZ(out, x1, y0, z0, z1, d);
-        // 4 arêtes haut (Y=y1).
         addInteriorLineX(out, x0, x1, y1, z0, d);
         addInteriorLineX(out, x0, x1, y1, z1, d);
         addInteriorLineZ(out, x0, y1, z0, z1, d);
         addInteriorLineZ(out, x1, y1, z0, z1, d);
-        // 4 arêtes verticales (varient sur Y).
         addInteriorLineY(out, x0, y0, y1, z0, d);
         addInteriorLineY(out, x1, y0, y1, z0, d);
         addInteriorLineY(out, x0, y0, y1, z1, d);
@@ -78,12 +54,10 @@ public final class ParticleEdgeEmitter {
         return out;
     }
 
-    /** Points intérieurs (sans endpoints) d'une arête parallèle à X. */
     private static void addInteriorLineX(List<Vector3d> out,
                                          double xMin, double xMax,
                                          double y, double z, double density) {
         int n = pointCount(xMax - xMin, density);
-        // n = total points incl. endpoints ; intérieurs = n-2.
         for (int i = 1; i < n - 1; i++) {
             double t = (double) i / (double) (n - 1);
             out.add(new Vector3d(xMin + t * (xMax - xMin), y, z));
@@ -110,7 +84,7 @@ public final class ParticleEdgeEmitter {
         }
     }
 
-    /** {@code max(2, ceil(length * density))} — 2 endpoints garantis. */
+    /** Returns max(2, ceil(length * density)) — guarantees 2 endpoints. */
     static int pointCount(double length, double density) {
         double l = Math.max(0.0, length);
         int n = (int) Math.ceil(l * density);

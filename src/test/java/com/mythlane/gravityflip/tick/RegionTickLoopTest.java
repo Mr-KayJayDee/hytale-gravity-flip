@@ -9,10 +9,7 @@ import java.util.concurrent.atomic.AtomicReference;
 
 import static org.junit.jupiter.api.Assertions.*;
 
-/**
- * Scheduler-timing tests for {@link RegionTickLoop}. Use the {@code Runnable} overload so the
- * tests don't wait the 2s production initial delay and don't need a real {@code World}.
- */
+/** Scheduler-timing tests for {@link RegionTickLoop} using the Runnable overload. */
 class RegionTickLoopTest {
 
     @Test
@@ -32,7 +29,7 @@ class RegionTickLoopTest {
         RegionTickLoop loop = new RegionTickLoop(reg, t -> {});
         AtomicInteger count = new AtomicInteger();
         loop.startWithDelay(0L, (Runnable) count::incrementAndGet);
-        Thread.sleep(300);  // ~3 ticks
+        Thread.sleep(300);
         long t0 = System.nanoTime();
         loop.stop();
         long elapsedMs = (System.nanoTime() - t0) / 1_000_000;
@@ -52,7 +49,7 @@ class RegionTickLoopTest {
             int n = count.incrementAndGet();
             if (n == 1) throw new RuntimeException("boom on first tick");
         });
-        Thread.sleep(500);  // expect ~5 ticks despite the first throwing
+        Thread.sleep(500);
         loop.stop();
         assertTrue(count.get() >= 3, "scheduler died after first throw; count=" + count.get());
         assertNotNull(capturedFirst.get(), "errorHandler was not invoked");

@@ -18,14 +18,8 @@ import java.util.concurrent.atomic.AtomicReference;
 import static org.junit.jupiter.api.Assertions.*;
 
 /**
- * Pure-math + concurrency tests for {@link RegionRegistry}.
- *
- * <p>JDK 25 + Mockito + Hytale's {@code World} class is a bad combination — Mockito's inline
- * MockMaker (the only one that can mock final classes) triggers static init of the supertype
- * {@code PluginBase}, which fails outside a real server because {@code HytaleLogger} requires
- * the JUL log manager to be set first. Therefore all snapshot tests use the package-private
- * {@code publishSnapshotByKey} / {@code currentSnapshotByKey} hooks with {@code Object}
- * sentinels, never a real or mocked {@code World}.
+ * Pure-math + concurrency tests for {@link RegionRegistry}. Snapshot tests use the package-private
+ * publishSnapshotByKey / currentSnapshotByKey hooks because Mockito cannot mock World under JDK 25.
  */
 class RegionRegistryTest {
 
@@ -114,11 +108,9 @@ class RegionRegistryTest {
         cfg.getRegions().add(new GravityFlipRegion("a", box(), true));
         RegionRegistry reg = new RegionRegistry(cfg);
 
-        // Reader captures the immutable list before the swap.
         var before = reg.enabled();
         assertEquals(1, before.size());
 
-        // Mutator swaps via refreshFromConfig.
         cfg.getRegions().add(new GravityFlipRegion("b", box(), true));
         reg.refreshFromConfig(cfg);
 
@@ -128,7 +120,6 @@ class RegionRegistryTest {
         assertEquals(1, before.size());
     }
 
-    /** Minimal RegionSnapshot for the publish/read tests; world() is unused (returns null). */
     private static final class StubSnapshot implements RegionSnapshot {
         private final Map<GravityFlipRegion, Collection<Ref<EntityStore>>> by;
         private final long tick;

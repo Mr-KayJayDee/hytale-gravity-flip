@@ -17,21 +17,7 @@ import javax.annotation.Nonnull;
 import javax.annotation.Nullable;
 import java.util.function.Consumer;
 
-/**
- * ECS {@link DamageEventSystem} that cancels {@link Damage} events of cause {@code Fall}
- * for any entity whose UUID is currently suppressed by {@link FallDamageGuard}.
- *
- * <p>Registered in {@code GravityFlipPlugin.setup()} via
- * {@code getEntityStoreRegistry().registerSystem(new FallDamageSuppressorSystem(guard, errorHandler))}.
- *
- * <p>Dispatched in {@link DamageModule#getInspectDamageGroup()} — same group as
- * {@code FlockMembershipSystems.OnDamageReceived} (reference template), fires during the
- * damage inspection pass before {@code DamageSystems.ApplyDamage} consumes {@code Damage.amount}.
- *
- * <p>FALL_INDEX is resolved lazily via {@code DamageCause.getAssetMap().getIndex("Fall")} and
- * cached for the life of the server — the asset map is built once during {@code EntityModule}
- * setup and stable thereafter.
- */
+/** Cancels {@link Damage} events of cause {@code Fall} for any UUID suppressed by {@link FallDamageGuard}. */
 public final class FallDamageSuppressorSystem extends DamageEventSystem {
 
     private final FallDamageGuard guard;

@@ -13,17 +13,8 @@ import java.util.function.Consumer;
 import java.util.function.Supplier;
 
 /**
- * Dedicated single-thread daemon scheduler that polls for entity-in-region detection at 100ms.
- *
- * <p><strong>Threading contract:</strong> the tick reads {@link RegionRegistry#refreshFor(World)} —
- * which itself only consumes the registry's own atomic region-list snapshot, NEVER {@code config.get()}
- * (a shared mutable reference). Phase 4 command handlers mutate the in-memory list on the server thread,
- * then invoke {@code registry.refreshFromConfig(config.get())} to atomic-swap the region-list snapshot
- * the detect thread reads, and {@code config.save().join()} to persist.
- *
- * <p><strong>Lifecycle:</strong> {@link #stop()} uses the
- * {@code shutdown -> awaitTermination(5s) -> shutdownNow} idiom (VotePipe / MythWorld precedent) so a
- * plugin reload never leaks the scheduler thread.
+ * Dedicated single-thread daemon scheduler that polls for entity-in-region detection at 100ms
+ * and drives gravity application + visualization.
  */
 public final class RegionTickLoop {
 
@@ -58,23 +49,17 @@ public final class RegionTickLoop {
         });
     }
 
-    /** Start with the canonical 2s initial delay, polling at 100ms. */
+    /** Starts with the canonical 2s initial delay, polling at 100ms. */
     public void start(World world) {
         startWithDelay(INITIAL_DELAY_MS, world);
     }
 
-    /** Start with a custom initial delay (used by tests + the plugin's lazy-world-supplier path). */
+    /** Starts with a custom initial delay (used by tests + the plugin's lazy-world-supplier path). */
     public void startWithDelay(long initialDelayMs, World world) {
         startWithDelay(initialDelayMs, () -> world);
     }
 
-    /**
-     * Start with a custom initial delay and a {@link Supplier} of the {@link World} to tick.
-     *
-     * <p>The supplier is invoked on every tick — this lets the plugin defer World resolution
-     * (via {@code Universe.get().getDefaultWorld()}) until after the universe is ready, without
-     * needing a separate event listener. Each tick a {@code null} supplier result is a no-op.
-     */
+    /** Starts with a custom initial delay and a supplier that resolves the World lazily each tick. */
     public void startWithDelay(long initialDelayMs, Supplier<World> worldSupplier) {
         Runnable tick = () -> {
             World w = worldSupplier.get();
@@ -90,7 +75,7 @@ public final class RegionTickLoop {
         scheduleGuarded(initialDelayMs, tick);
     }
 
-    /** Test-friendly overload: schedule an arbitrary runnable. */
+    /** Test-friendly overload: schedules an arbitrary runnable. */
     public void startWithDelay(long initialDelayMs, Runnable tick) {
         scheduleGuarded(initialDelayMs, tick);
     }
@@ -104,6 +89,7 @@ public final class RegionTickLoop {
                 guarded, initialDelayMs, PERIOD_MS, TimeUnit.MILLISECONDS);
     }
 
+    /** Stops the scheduler with the shutdown -> awaitTermination(5s) -> shutdownNow idiom. */
     public void stop() {
         scheduler.shutdown();
         try {

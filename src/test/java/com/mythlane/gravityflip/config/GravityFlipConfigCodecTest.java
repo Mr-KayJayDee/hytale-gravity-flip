@@ -15,15 +15,7 @@ import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertNotNull;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
-/**
- * Round-trip tests for {@link GravityFlipConfig#CODEC}. Critical guarantees:
- * <ul>
- *   <li>Regions list is always non-null (empty by default).</li>
- *   <li>List elements survive encode -> decode in order.</li>
- *   <li>Decoded list is MUTABLE — Phase 4 command handlers depend on this.
- *       Guard against an accidental {@code List.of(arr)} regression.</li>
- * </ul>
- */
+/** Round-trip tests for {@link GravityFlipConfig#CODEC} — non-null regions list, order preserved, list remains mutable. */
 class GravityFlipConfigCodecTest {
 
     @Test
@@ -49,7 +41,6 @@ class GravityFlipConfigCodecTest {
     @Test
     void roundTripOfEmptyListYieldsNonNullEmptyList() {
         GravityFlipConfig src = new GravityFlipConfig();
-        // src.regions is the default empty ArrayList.
         GravityFlipConfig decoded = roundTrip(src);
 
         assertNotNull(decoded.getRegions(), "decoded regions list must never be null");
@@ -63,8 +54,7 @@ class GravityFlipConfigCodecTest {
 
         GravityFlipConfig decoded = roundTrip(src);
 
-        // CRITICAL: must not throw UnsupportedOperationException.
-        // Phase 4 commands (define / delete / toggle) all mutate this list.
+        // Must not throw UnsupportedOperationException — command handlers depend on a mutable list.
         assertDoesNotThrow(() -> decoded.getRegions().add(region("added", 2, 2, 2, 3, 3, 3)));
         assertDoesNotThrow(() -> decoded.getRegions().remove(0));
         assertTrue(decoded.getRegions() instanceof ArrayList,
@@ -86,7 +76,6 @@ class GravityFlipConfigCodecTest {
         return GravityFlipConfig.CODEC.decode(encoded, info);
     }
 
-    // Suppress unused-import warning if List is not directly referenced in any final assertion.
     @SuppressWarnings("unused")
     private static List<GravityFlipRegion> typeAnchor() { return null; }
 }

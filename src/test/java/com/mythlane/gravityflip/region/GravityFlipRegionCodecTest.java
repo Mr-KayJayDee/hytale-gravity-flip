@@ -11,15 +11,7 @@ import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertNotNull;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
-/**
- * Round-trip tests for {@link GravityFlipRegion#CODEC}. Verifies the codec preserves
- * the legacy Name + Box + Enabled fields across encode -> decode cycles via the BSON
- * intermediate representation, and (Plan 03-04) the 6 optional tuning fields :
- * FallDamage, GracePeriodMs, VerticalForce, AffectPlayers, AffectNpcs, AffectItems.
- *
- * <p>Back-compat invariant (test {@link #roundTripPreservesDefaultsWhenNewFieldsAbsent}) :
- * a BSON encoded without the 6 new keys must decode with all Java defaults preserved.
- */
+/** Round-trip tests for {@link GravityFlipRegion#CODEC} covering legacy + optional tuning + visualization fields. */
 class GravityFlipRegionCodecTest {
 
     @Test
@@ -68,11 +60,9 @@ class GravityFlipRegionCodecTest {
         assertEquals("", decoded.getName(), "empty name must survive round-trip without substitution");
     }
 
-    // ---------- Plan 03-04 : 6 nouveaux champs optionnels ----------
-
     @Test
     void roundTripPreservesDefaultsWhenNewFieldsAbsent() {
-        // Region construite via constructeur legacy 3-arg (comme un regions.json legacy).
+        // Legacy 3-arg constructor simulates an old regions.json.
         GravityFlipRegion src = new GravityFlipRegion(
                 "legacy",
                 new Box(new Vector3d(0, 0, 0), new Vector3d(1, 1, 1)),
@@ -80,7 +70,6 @@ class GravityFlipRegionCodecTest {
 
         GravityFlipRegion decoded = roundTrip(src);
 
-        // Tous les 6 nouveaux champs doivent exposer leurs defaults Java.
         assertFalse(decoded.isFallDamage(), "default FallDamage=false");
         assertEquals(2500, decoded.getGracePeriodMs(), "default GracePeriodMs=2500");
         assertEquals(0.1, decoded.getVerticalForce(), 1e-9, "default VerticalForce=0.1");
@@ -119,7 +108,6 @@ class GravityFlipRegionCodecTest {
         src.setAffectPlayers(false);
         GravityFlipRegion decoded = roundTrip(src);
         assertFalse(decoded.isAffectPlayers());
-        // Les autres filtres restent à true (non-clobber).
         assertTrue(decoded.isAffectNpcs());
         assertTrue(decoded.isAffectItems());
     }
@@ -144,8 +132,6 @@ class GravityFlipRegionCodecTest {
         assertFalse(decoded.isAffectItems());
     }
 
-    // ---------- Plan 03-05 : 4 visualization fields ----------
-
     @Test
     void roundTripPreservesVisualFields() {
         GravityFlipRegion src = baseRegion();
@@ -164,8 +150,6 @@ class GravityFlipRegionCodecTest {
 
     @Test
     void roundTripPreservesVisualDefaultsWhenFieldsAbsent() {
-        // Region construite via constructeur legacy 3-arg — simule un regions.json legacy
-        // (ni 03-04 ni 03-05 présents).
         GravityFlipRegion src = new GravityFlipRegion(
                 "legacy-viz",
                 new Box(new Vector3d(0, 0, 0), new Vector3d(1, 1, 1)),

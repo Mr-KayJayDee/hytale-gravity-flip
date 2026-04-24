@@ -24,71 +24,31 @@ import java.util.function.Consumer;
 import java.util.function.LongSupplier;
 
 /**
- * Plan 03-05 + 03-06 : service qui émet soit des cubes {@link DebugUtils} (modes
- * Outline/Faces/Both) soit des particules le long des 12 arêtes de l'AABB
- * (mode Particles) pour matérialiser chaque région de gravity-flip côté clients.
- * Ne crée aucun scheduler ; {@link #visualize(World, RegionSnapshot)} est appelé
- * à chaque tick par {@code RegionTickLoop}, avec throttling par région via
- * {@code VisualRefreshMs}.
- *
- * <p><b>Mapping VisualMode → render path</b> :
- * <ul>
- *   <li>{@code "Outline"} → {@link DebugUtils} cube avec {@link DebugUtils#FLAG_NO_SOLID}.</li>
- *   <li>{@code "Faces"}   → {@link DebugUtils} cube avec {@link DebugUtils#FLAG_NO_WIREFRAME}.</li>
- *   <li>{@code "Both"}    → {@link DebugUtils} cube avec {@link DebugUtils#FLAG_NONE}.</li>
- *   <li>{@code "Particles"} → particules le long des 12 arêtes AABB (Plan 03-06).</li>
- *   <li>{@code "None"}    → skip (aucune émission).</li>
- *   <li>autre / null      → fallback {@code "Outline"}.</li>
- * </ul>
- *
- * <p><b>Particles render path (03-06)</b> : on n'utilise pas
- * {@code ParticleUtil.spawnParticleEffect} directement car sa signature exige un
- * {@code ComponentAccessor<EntityStore>} non trivial à résoudre depuis un
- * {@code world.execute(...)} lambda côté plugin. À la place, on émet le packet
- * {@link SpawnParticleSystem} directement vers {@code world.getPlayerRefs()}
- * (exact même pattern que {@link DebugUtils#add} — cf. lignes 59-61 du
- * décompilé). L'accessor n'est utilisé par ParticleUtil que pour résoudre les
- * {@code PlayerRef} via {@code SpatialResource} ; puisque {@code World} expose
- * déjà les {@code PlayerRef} directement, ce raccourci est sémantiquement
- * équivalent pour un broadcast world-wide.
- *
- * <p><b>Runtime id validation</b> : avant la première émission pour un
- * {@code VisualParticleId} donné, on vérifie que l'id existe dans
- * {@code ParticleSystem.getAssetMap()} (pattern précédent :
- * {@code ParticleSystemExistsValidator}). Id invalide → warning loggé une fois
- * via {@code errorHandler}, fallback sur {@value #DEFAULT_PARTICLE_ID}.
- *
- * <p><b>Threading</b> : {@code lastEmitMs} est un {@link ConcurrentHashMap} car
- * {@code RegionTickLoop} tourne sur un thread daemon séparé. Les émissions
- * packet sont wrappées dans {@code world.execute(...)} pour respecter l'assert
- * WorldThread (pattern identique à {@code RegionRegistry.refreshFor}).
- *
- * <p><b>Anti-DoS</b> : {@code VisualRefreshMs} est clampé à un plancher pour
- * empêcher une valeur pathologique de saturer les clients. {@code density} est
- * clampé côté {@link ParticleEdgeEmitter} à {@code [0.1, 10.0]}.
+ * Emits either DebugUtils cubes (Outline/Faces/Both modes) or edge particles (Particles mode)
+ * to materialise each gravity-flip region on clients. Throttled per-region via VisualRefreshMs.
  */
 public final class RegionVisualizer {
 
-    /** Plancher anti-DoS sur {@code VisualRefreshMs} (threat T-03-05-03). */
+    /** Anti-DoS floor on VisualRefreshMs. */
     static final int MIN_REFRESH_MS = 100;
 
-    /** Fallback asset-id lorsqu'une VisualParticleId invalide est détectée. */
+    /** Fallback asset id used when an invalid VisualParticleId is detected. */
     public static final String DEFAULT_PARTICLE_ID = "Torch_Fire";
 
-    /** Testability: DebugUtils emitter injectable (prod = {@link DebugUtils#add} wrapper). */
+    /** Testability: injectable DebugUtils emitter (prod = {@link DebugUtils#add} wrapper). */
     @FunctionalInterface
     public interface DebugEmitter {
         void emit(World world, DebugShape shape, Matrix4d matrix,
                   Vector3f color, float opacity, float time, int flags);
     }
 
-    /** Testability: particle emitter injectable (prod = direct-packet broadcast). */
+    /** Testability: injectable particle emitter (prod = direct-packet broadcast). */
     @FunctionalInterface
     public interface ParticleEmitter {
         void emit(World world, String id, Vector3d pos);
     }
 
-    /** Testability: executor injectable (prod = {@code world::execute}). */
+    /** Testability: injectable world executor (prod = {@code world::execute}). */
     @FunctionalInterface
     public interface WorldExecutor {
         void execute(World world, Runnable r);
@@ -98,18 +58,16 @@ public final class RegionVisualizer {
             (world, shape, matrix, color, opacity, time, flags) ->
                     DebugUtils.add(world, shape, matrix, color, opacity, time, flags);
 
-    /**
-     * Prod particle emitter : broadcast direct de {@link SpawnParticleSystem} à
-     * {@code world.getPlayerRefs()} (sans ComponentAccessor — voir javadoc de classe).
-     */
+    // Direct SpawnParticleSystem broadcast to world.getPlayerRefs() — avoids needing a
+    // ComponentAccessor inside a world.execute(...) lambda.
     private static final ParticleEmitter DEFAULT_PARTICLE_EMITTER =
             (world, id, pos) -> {
                 SpawnParticleSystem packet = new SpawnParticleSystem(
                         id,
                         new Position(pos.x, pos.y, pos.z),
-                        null,   // no rotation
-                        1.0f,   // default scale
-                        null);  // no color override
+                        null,
+                        1.0f,
+                        null);
                 for (PlayerRef playerRef : world.getPlayerRefs()) {
                     playerRef.getPacketHandler().writeNoCache(packet);
                 }
@@ -124,7 +82,7 @@ public final class RegionVisualizer {
     private final WorldExecutor executor;
     private final LongSupplier clock;
     private final Map<String, Long> lastEmitMs = new ConcurrentHashMap<>();
-    /** Ids déjà warned comme invalides — évite le log-spam par tick. */
+    /** Ids already warned as invalid — avoids log spam per tick. */
     private final KeySetView<String, Boolean> warnedInvalidIds = ConcurrentHashMap.newKeySet();
 
     public RegionVisualizer(Consumer<Throwable> errorHandler) {
@@ -132,7 +90,6 @@ public final class RegionVisualizer {
                 DEFAULT_EXECUTOR, System::currentTimeMillis);
     }
 
-    /** Package-private ctor pour tests (emitter DebugUtils + executor + clock injectés). */
     RegionVisualizer(Consumer<Throwable> errorHandler,
                      DebugEmitter emitter,
                      WorldExecutor executor,
@@ -140,7 +97,6 @@ public final class RegionVisualizer {
         this(errorHandler, emitter, DEFAULT_PARTICLE_EMITTER, executor, clock);
     }
 
-    /** Package-private ctor pour tests (tous les emitters + executor + clock injectés). */
     RegionVisualizer(Consumer<Throwable> errorHandler,
                      DebugEmitter emitter,
                      ParticleEmitter particleEmitter,
@@ -153,11 +109,7 @@ public final class RegionVisualizer {
         this.clock = clock;
     }
 
-    /**
-     * Émet la visualisation debug pour chaque région éligible du {@code snapshot},
-     * en respectant mode / couleur / opacity / throttling. Ne propage aucune
-     * exception : tout throw est routé vers l'errorHandler (le tick ne doit pas mourir).
-     */
+    /** Emits debug visualisation for each eligible region in the snapshot; never throws. */
     public void visualize(World world, RegionSnapshot snapshot) {
         if (snapshot == null) return;
         try {
@@ -193,6 +145,7 @@ public final class RegionVisualizer {
         int flags = flagsForMode(mode);
         Vector3f color = parseColor(r.getVisualColor());
         Matrix4d matrix = matrixFromBox(r.getBox());
+        // TTL = refreshMs * 1.2 to avoid flicker between emissions.
         float ttlSeconds = refreshMs * 1.2f / 1000f;
         float opacity = (float) clamp(r.getVisualOpacity(), 0.0, 1.0);
 
@@ -229,13 +182,7 @@ public final class RegionVisualizer {
         }
     }
 
-    /**
-     * Runtime validation de {@code VisualParticleId}. Id valide → retourne tel quel.
-     * Id inconnu → warn-once (dédup via {@link #warnedInvalidIds}) et fallback
-     * sur {@link #DEFAULT_PARTICLE_ID}. Si la validation elle-même throw (ex :
-     * AssetMap indisponible hors contexte serveur), on laisse passer l'id tel quel
-     * (fail-open — le serveur loggera l'erreur par packet si vraiment cassé).
-     */
+    /** Validates {@code VisualParticleId} against the asset map; warns once and falls back to the default id on unknown. */
     String resolveParticleId(String requested) {
         if (requested == null || requested.isEmpty()) {
             return DEFAULT_PARTICLE_ID;
@@ -251,12 +198,12 @@ public final class RegionVisualizer {
             }
             return DEFAULT_PARTICLE_ID;
         } catch (Throwable th) {
-            // AssetMap indisponible (tests hors serveur) — fail-open.
+            // AssetMap unavailable (tests outside server runtime) — fail-open.
             return requested;
         }
     }
 
-    /** Clear immédiat de toutes les shapes debug côté clients (appelé au shutdown). */
+    /** Clears every debug shape on clients (called at shutdown). */
     public void clearAll(World world) {
         if (world == null) return;
         try {
@@ -272,9 +219,9 @@ public final class RegionVisualizer {
         }
     }
 
-    // ---------- helpers (package-private pour tests) ----------
+    // Helpers (package-private for tests).
 
-    /** Parse {@code #RRGGBB} → Vector3f(r/255, g/255, b/255) ; fallback COLOR_CYAN sur toute erreur. */
+    /** Parses {@code #RRGGBB} into a normalised Vector3f; falls back to cyan on any parse error. */
     static Vector3f parseColor(String hex) {
         if (hex == null || hex.length() != 7 || hex.charAt(0) != '#') {
             return new Vector3f(DebugUtils.COLOR_CYAN);
@@ -289,7 +236,7 @@ public final class RegionVisualizer {
         }
     }
 
-    /** Normalise le mode : inconnu/null → "Outline". */
+    /** Normalises the mode; unknown/null falls back to "Outline". */
     static String normalizeMode(String mode) {
         if ("Outline".equals(mode) || "Faces".equals(mode) || "Both".equals(mode)
                 || "None".equals(mode) || "Particles".equals(mode)) {
@@ -298,19 +245,19 @@ public final class RegionVisualizer {
         return "Outline";
     }
 
-    /** Mapping VisualMode → flags DebugUtils. "None"/"Particles" n'utilisent pas les flags. */
+    /** Maps VisualMode to DebugUtils flags. "None"/"Particles" do not use the flags. */
     static int flagsForMode(String mode) {
         switch (normalizeMode(mode)) {
             case "Faces":   return DebugUtils.FLAG_NO_WIREFRAME;
             case "Both":    return DebugUtils.FLAG_NONE;
-            case "None":    return DebugUtils.FLAG_NONE; // sentinel — caller skip avant.
-            case "Particles": return DebugUtils.FLAG_NONE; // unused — particles ne passent pas par DebugUtils.
+            case "None":    return DebugUtils.FLAG_NONE;
+            case "Particles": return DebugUtils.FLAG_NONE;
             case "Outline":
             default:        return DebugUtils.FLAG_NO_SOLID;
         }
     }
 
-    /** Identity.translate(center).scale(sizeX, sizeY, sizeZ) pour une Box non-cubique. */
+    /** Identity.translate(center).scale(sizeX, sizeY, sizeZ) for a non-cubic box. */
     static Matrix4d matrixFromBox(Box box) {
         Vector3d min = box.min;
         Vector3d max = box.max;

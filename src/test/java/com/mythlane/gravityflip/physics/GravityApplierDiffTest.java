@@ -8,14 +8,7 @@ import java.util.UUID;
 
 import static org.junit.jupiter.api.Assertions.*;
 
-/**
- * Pure-diff + tracker-semantics tests for {@link GravityApplier}.
- *
- * <p>Pas de mocks (pattern Phase 02-02 deviation #4). Pas de runtime Hytale requis —
- * les tests 5 et 6 utilisent le hook package-private {@code __updateTrackerForTest} et
- * la vue {@code previouslyInvertedView()} pour valider la sémantique du tracker sans
- * toucher à {@code World} / {@code Store}.
- */
+/** Pure-diff + tracker-semantics tests for {@link GravityApplier}. */
 class GravityApplierDiffTest {
 
     @Test
@@ -73,16 +66,12 @@ class GravityApplierDiffTest {
         applier.__updateTrackerForTest(new HashSet<>(Set.of(c)));
         assertEquals(Set.of(c), applier.previouslyInvertedView());
 
-        // View is immutable.
         Set<UUID> view = applier.previouslyInvertedView();
         assertThrows(UnsupportedOperationException.class, () -> view.add(UUID.randomUUID()));
     }
 
-    // NOTE (Rule 3 deviation — Plan 03-02) : les tests suivants ciblent la seam pure
-    // `buildFlaggedDecision(double, double, boolean)` au lieu de `buildPhysicsValuesWithFlag`
-    // parce que le static init de `PhysicsValues` déclenche un `ExceptionInInitializerError`
-    // hors runtime Hytale (dépendance ModuleRegistry). La décomposition pure garantit la
-    // sémantique attendue (mass/drag préservés, flag = target) sans couplage ECS.
+    // These tests target the pure seam buildFlaggedDecision because PhysicsValues static init
+    // triggers ExceptionInInitializerError outside the Hytale runtime.
 
     @Test
     void buildFlaggedDecisionPreservesMassAndDrag() {

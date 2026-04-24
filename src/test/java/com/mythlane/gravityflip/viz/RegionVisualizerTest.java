@@ -23,11 +23,7 @@ import java.util.concurrent.atomic.AtomicLong;
 
 import static org.junit.jupiter.api.Assertions.*;
 
-/**
- * Tests unitaires pour {@link RegionVisualizer}. Le {@code World} n'est jamais touché
- * (pas mockable sous JDK 25) : le {@code WorldExecutor} injecté exécute la lambda
- * inline sans ré-entrer dans World, et le {@code DebugEmitter} pousse dans une liste.
- */
+/** Unit tests for {@link RegionVisualizer} with injected WorldExecutor/DebugEmitter so World is never touched. */
 class RegionVisualizerTest {
 
     private static final class Call {
@@ -37,8 +33,6 @@ class RegionVisualizerTest {
             shape = s; matrix = m; color = c; opacity = o; time = t; flags = f;
         }
     }
-
-    // ---------- parseColor ----------
 
     @Test
     void parseColor_validHex() {
@@ -59,8 +53,6 @@ class RegionVisualizerTest {
         }
     }
 
-    // ---------- normalizeMode / flagsForMode ----------
-
     @Test
     void parseMode_unknown_fallsBackToOutline() {
         assertEquals("Outline", RegionVisualizer.normalizeMode("Blah"));
@@ -76,7 +68,6 @@ class RegionVisualizerTest {
         assertEquals(DebugUtils.FLAG_NO_WIREFRAME, RegionVisualizer.flagsForMode("Faces"));
         assertEquals(DebugUtils.FLAG_NONE, RegionVisualizer.flagsForMode("Both"));
         assertEquals(DebugUtils.FLAG_NONE, RegionVisualizer.flagsForMode("Particles"));
-        // unknown → Outline
         assertEquals(DebugUtils.FLAG_NO_SOLID, RegionVisualizer.flagsForMode("xxx"));
     }
 
@@ -84,8 +75,6 @@ class RegionVisualizerTest {
     void parseMode_particlesAccepted() {
         assertEquals("Particles", RegionVisualizer.normalizeMode("Particles"));
     }
-
-    // ---------- Particles branch ----------
 
     @Test
     void visualize_particlesMode_callsParticleEmitterOncePerEdgePoint() {
@@ -98,14 +87,12 @@ class RegionVisualizerTest {
                 (w, r) -> r.run(),
                 () -> 0L);
 
-        // unit box at density=1 → 8 corner points emitted.
         GravityFlipRegion r = region("pz", "#FFFFFF", "Particles", 1000, 0.5);
         r.setVisualParticleId("Dust_Sparkles_Fine");
         r.setVisualParticleDensity(1.0);
 
         viz.visualize(null, snapshotOf(r));
-        assertEquals(8, particleCalls.size(), "unit box + density=1 → 8 corner emissions");
-        // All calls use the requested id (validation falls open in test context).
+        assertEquals(8, particleCalls.size(), "unit box + density=1 -> 8 corner emissions");
         for (String call : particleCalls) {
             assertTrue(call.startsWith("Dust_Sparkles_Fine@"), "unexpected call: " + call);
         }
@@ -113,30 +100,25 @@ class RegionVisualizerTest {
 
     @Test
     void particleDefaults_absentInConstructedRegion() {
-        // Defaults must match the codec's documented defaults (03-06).
         GravityFlipRegion r = new GravityFlipRegion("x",
                 new Box(new Vector3d(0, 0, 0), new Vector3d(1, 1, 1)), true);
         assertEquals("Torch_Fire", r.getVisualParticleId());
         assertEquals(0.3, r.getVisualParticleDensity(), 1e-9);
     }
 
-    // ---------- matrixFromBox ----------
-
     @Test
     void matrix_boxNonCubic() {
         Box b = new Box(new Vector3d(0, 0, 0), new Vector3d(2, 4, 6));
         Matrix4d m = RegionVisualizer.matrixFromBox(b);
         double[] d = m.getData();
-        // column-major : scale en diag [0][5][10], translation en [12][13][14]
+        // column-major: scale on diagonal [0][5][10], translation on [12][13][14].
         assertEquals(2.0, d[0], 1e-9);
         assertEquals(4.0, d[5], 1e-9);
         assertEquals(6.0, d[10], 1e-9);
-        assertEquals(1.0, d[12], 1e-9); // center x = 1
-        assertEquals(2.0, d[13], 1e-9); // center y = 2
-        assertEquals(3.0, d[14], 1e-9); // center z = 3
+        assertEquals(1.0, d[12], 1e-9);
+        assertEquals(2.0, d[13], 1e-9);
+        assertEquals(3.0, d[14], 1e-9);
     }
-
-    // ---------- visualize : throttling / modes / skip ----------
 
     @Test
     void visualize_throttlingSkipsSecondCallWithinWindow() {
@@ -152,15 +134,15 @@ class RegionVisualizerTest {
         RegionSnapshot snap = snapshotOf(r);
 
         viz.visualize(null, snap);
-        assertEquals(1, calls.size(), "premier tick émet");
+        assertEquals(1, calls.size(), "first tick emits");
 
-        clock.set(1_500L); // +500ms < 1000 refreshMs
+        clock.set(1_500L);
         viz.visualize(null, snap);
-        assertEquals(1, calls.size(), "deuxième tick throttle");
+        assertEquals(1, calls.size(), "second tick is throttled");
 
-        clock.set(2_100L); // +1100ms >= 1000
+        clock.set(2_100L);
         viz.visualize(null, snap);
-        assertEquals(2, calls.size(), "troisième tick ré-émet après refreshMs");
+        assertEquals(2, calls.size(), "third tick re-emits after refreshMs");
     }
 
     @Test
@@ -193,7 +175,7 @@ class RegionVisualizerTest {
         assertEquals(DebugShape.Cube, c.shape);
         assertEquals(DebugUtils.FLAG_NO_WIREFRAME, c.flags);
         assertEquals(0.75f, c.opacity, 1e-6);
-        // TTL = 1000 * 1.2 / 1000 = 1.2s
+        // TTL = 1000 * 1.2 / 1000 = 1.2s.
         assertEquals(1.2f, c.time, 1e-3);
     }
 
@@ -201,14 +183,14 @@ class RegionVisualizerTest {
     void visualize_clampsOpacityOutOfRange() {
         List<Call> calls = new ArrayList<>();
         RegionVisualizer viz = newViz(calls, 0L);
-        GravityFlipRegion r = region("z1", "#00FF00", "Both", 1000, 2.5); // > 1 → clamp à 1
+        GravityFlipRegion r = region("z1", "#00FF00", "Both", 1000, 2.5);
         viz.visualize(null, snapshotOf(r));
         assertEquals(1.0f, calls.get(0).opacity, 1e-6);
     }
 
     @Test
     void visualize_clampsRefreshFloorBelowMin() {
-        // refreshMs = 10 < MIN_REFRESH_MS (100) → effectif = 100ms
+        // refreshMs=10 < MIN_REFRESH_MS(100) -> effective = 100ms.
         List<Call> calls = new ArrayList<>();
         AtomicLong clock = new AtomicLong(0L);
         RegionVisualizer viz = new RegionVisualizer(
@@ -218,15 +200,13 @@ class RegionVisualizerTest {
                 clock::get);
         GravityFlipRegion r = region("z1", "#00FF00", "Outline", 10, 0.5);
         viz.visualize(null, snapshotOf(r));
-        clock.set(50L); // 50ms < 100 plancher
+        clock.set(50L);
         viz.visualize(null, snapshotOf(r));
-        assertEquals(1, calls.size(), "plancher 100ms protège contre flood");
+        assertEquals(1, calls.size(), "100ms floor protects against flood");
         clock.set(150L);
         viz.visualize(null, snapshotOf(r));
         assertEquals(2, calls.size());
     }
-
-    // ---------- helpers ----------
 
     private static RegionVisualizer newViz(List<Call> calls, long now) {
         AtomicLong clock = new AtomicLong(now);

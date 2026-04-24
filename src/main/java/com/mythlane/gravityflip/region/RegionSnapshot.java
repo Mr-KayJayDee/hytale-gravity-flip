@@ -7,16 +7,7 @@ import com.hypixel.hytale.server.core.universe.world.storage.EntityStore;
 import java.util.Collection;
 import java.util.Map;
 
-/**
- * Immutable snapshot of entity occupancy across all enabled regions for one {@link World}.
- *
- * <p>Published by {@code RegionRegistry.refreshFor(world)} via an {@code AtomicReference}
- * so off-thread consumers (Phase 3 physics) can read a stable snapshot without locking.
- *
- * <p><strong>Contract for consumers (Phase 3):</strong> {@link Ref} handles are read-only.
- * Mutations to the underlying components MUST go through {@code World.execute(Runnable)} or
- * a {@code CommandBuffer} — never directly from the consumer thread.
- */
+/** Immutable snapshot of entity occupancy across all enabled regions for one {@link World}. */
 public interface RegionSnapshot {
 
     /** Read-only map: enabled region -> entity refs currently inside its AABB. */
