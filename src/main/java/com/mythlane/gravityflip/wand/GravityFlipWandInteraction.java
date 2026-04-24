@@ -32,7 +32,7 @@ public final class GravityFlipWandInteraction extends SimpleInstantInteraction {
     // Volatile: writer (setup thread) must publish safely to reader threads (interaction dispatch).
     private static volatile WandSelectionStore STORE;
 
-    /** Wire the selection store before any click can be processed. */
+    /** Wires the selection store before any click can be processed. */
     public static void bindStore(WandSelectionStore store) {
         STORE = store;
     }
