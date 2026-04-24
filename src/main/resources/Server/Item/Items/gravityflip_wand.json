@@ -16,12 +16,8 @@
     "Compatible": true
   },
   "Interactions": {
-    "Primary": {
-      "Type": "GravityFlipWand"
-    },
-    "Secondary": {
-      "Type": "GravityFlipWand"
-    }
+    "Primary": "gravityflip_wand_root",
+    "Secondary": "gravityflip_wand_root"
   },
   "IconProperties": {
     "Scale": 0.6,
