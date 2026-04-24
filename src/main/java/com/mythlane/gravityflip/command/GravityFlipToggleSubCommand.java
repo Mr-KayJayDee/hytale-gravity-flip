@@ -11,29 +11,16 @@ import com.mythlane.gravityflip.region.GravityFlipRegion;
 import javax.annotation.Nonnull;
 import java.util.logging.Level;
 
-/**
- * {@code /gravityflip toggle <name>} — flippe le flag {@code enabled} d'une région
- * sans toucher aux corners ni aux autres champs.
- *
- * <p>Étend {@link CommandBase} (utilisable console + joueur).
- *
- * <p>Flow : lookup région → lecture {@code isEnabled()} → {@code registry.setEnabled(name, !current)}
- * → {@code configHolder.save().join()} → message avec le nouvel état.
- *
- * <p>Race (T-04-04-04) : lookup + setEnabled non atomique entre eux. Deux toggles
- * simultanés sur le même nom produisent un état final indéterminé mais cohérent
- * sur disque ({@code RegionRegistry.setEnabled} est synchronisé sur {@code mutationLock}).
- * Acceptable v1 (single-operator builder).
- */
+/** Enables/disables a Gravity Flip region and persists the change. */
 public final class GravityFlipToggleSubCommand extends CommandBase {
 
     private final GravityFlipPlugin plugin;
 
     private final RequiredArg<String> nameArg =
-            this.withRequiredArg("name", "Nom de la région à toggler", ArgTypes.STRING);
+            this.withRequiredArg("name", "Name of the region to toggle", ArgTypes.STRING);
 
     public GravityFlipToggleSubCommand(GravityFlipPlugin plugin) {
-        super("toggle", "Active/désactive une région Gravity Flip");
+        super("toggle", "Enable/disable a Gravity Flip region");
         this.plugin = plugin;
     }
 
@@ -48,13 +35,13 @@ public final class GravityFlipToggleSubCommand extends CommandBase {
             }
         }
         if (found == null) {
-            ctx.sendMessage(Message.raw("[gravityflip] Région '" + name + "' introuvable."));
+            ctx.sendMessage(Message.raw("[gravityflip] Region '" + name + "' not found."));
             return;
         }
         boolean next = !found.isEnabled();
         if (!plugin.regions().setEnabled(name, next)) {
-            // Course ultra-rare : région supprimée entre all() et setEnabled().
-            ctx.sendMessage(Message.raw("[gravityflip] Région '" + name + "' introuvable."));
+            // Rare race: region removed between all() and setEnabled().
+            ctx.sendMessage(Message.raw("[gravityflip] Region '" + name + "' not found."));
             return;
         }
         try {
@@ -63,10 +50,10 @@ public final class GravityFlipToggleSubCommand extends CommandBase {
             plugin.getLogger().at(Level.WARNING).withCause(th)
                     .log("[toggle] save failed for region '" + name + "'");
             ctx.sendMessage(Message.raw(
-                    "[gravityflip] Toggle en mémoire OK, persistance échouée — voir logs."));
+                    "[gravityflip] Toggled in memory, but persistence failed — see logs."));
             return;
         }
         ctx.sendMessage(Message.raw(
-                "[gravityflip] Région '" + name + "' " + (next ? "activée" : "désactivée") + "."));
+                "[gravityflip] Region '" + name + "' " + (next ? "enabled" : "disabled") + "."));
     }
 }

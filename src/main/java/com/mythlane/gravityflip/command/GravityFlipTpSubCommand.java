@@ -20,37 +20,16 @@ import com.mythlane.gravityflip.region.GravityFlipRegion;
 
 import javax.annotation.Nonnull;
 
-/**
- * {@code /gravityflip tp <name>} — téléporte le joueur appelant au centre de
- * l'AABB d'une région Gravity Flip. Outil debug/builder (CMD-06).
- *
- * <p>Étend {@link AbstractPlayerCommand} : tp ne fait sens que pour un joueur,
- * la base class gère automatiquement le message "must be player" pour un appel console.
- *
- * <p>Pattern Teleport copié ligne-à-ligne sur
- * {@code com.hypixel.hytale.builtin.teleport.commands.teleport.variant.TeleportToCoordinatesCommand}
- * (lignes 48-68) :
- * <ol>
- *   <li>Lire {@link TransformComponent} (rotation corps) et {@link HeadRotation}
- *       (rotation tête) pour préserver l'orientation du joueur.</li>
- *   <li>Calculer le centre componentwise : {@code c = (min + max) / 2}.</li>
- *   <li>Construire via {@code Teleport.createForPlayer(pos, rotation).setHeadRotation(...)}.</li>
- *   <li>{@code store.addComponent(ref, Teleport.getComponentType(), teleport)} —
- *       le {@code TeleportSystem} du core consomme le composant au prochain tick.</li>
- * </ol>
- *
- * <p>T-04-04-02 : permission auto-générée {@code mythlane.gravityflip.command.gravityflip.tp}
- * sert de gate. Pas de restriction GameMode v1 (builder tool).
- */
+/** Teleports the calling player to the center of a Gravity Flip region's AABB. */
 public final class GravityFlipTpSubCommand extends AbstractPlayerCommand {
 
     private final GravityFlipPlugin plugin;
 
     private final RequiredArg<String> nameArg =
-            this.withRequiredArg("name", "Nom de la région cible", ArgTypes.STRING);
+            this.withRequiredArg("name", "Name of the target region", ArgTypes.STRING);
 
     public GravityFlipTpSubCommand(GravityFlipPlugin plugin) {
-        super("tp", "Téléporte au centre d'une région Gravity Flip");
+        super("tp", "Teleport to the center of a Gravity Flip region");
         this.plugin = plugin;
     }
 
@@ -69,7 +48,7 @@ public final class GravityFlipTpSubCommand extends AbstractPlayerCommand {
             }
         }
         if (target == null) {
-            ctx.sendMessage(Message.raw("[gravityflip] Région '" + name + "' introuvable."));
+            ctx.sendMessage(Message.raw("[gravityflip] Region '" + name + "' not found."));
             return;
         }
 
@@ -82,13 +61,12 @@ public final class GravityFlipTpSubCommand extends AbstractPlayerCommand {
         TransformComponent tc = store.getComponent(ref, TransformComponent.getComponentType());
         if (tc == null) {
             ctx.sendMessage(Message.raw(
-                    "[gravityflip] TransformComponent manquant — tp impossible."));
+                    "[gravityflip] TransformComponent missing — teleport impossible."));
             return;
         }
         HeadRotation hr = store.getComponent(ref, HeadRotation.getComponentType());
 
-        // Préserve l'orientation courante : body rotation depuis Transform, head rotation
-        // si disponible (sinon on laisse la default côté Teleport.createForPlayer).
+        // Preserve current orientation: body rotation from Transform, head rotation when available.
         Vector3f bodyRotation = tc.getRotation().clone();
         Teleport teleport = Teleport.createForPlayer(
                 new Vector3d(cx, cy, cz), bodyRotation);
@@ -98,7 +76,7 @@ public final class GravityFlipTpSubCommand extends AbstractPlayerCommand {
         store.addComponent(ref, Teleport.getComponentType(), teleport);
 
         ctx.sendMessage(Message.raw(String.format(
-                "[gravityflip] Téléporté au centre de '%s' : (%.0f,%.0f,%.0f)",
+                "[gravityflip] Teleported to the center of '%s': (%.0f,%.0f,%.0f)",
                 name, cx, cy, cz)));
     }
 }
