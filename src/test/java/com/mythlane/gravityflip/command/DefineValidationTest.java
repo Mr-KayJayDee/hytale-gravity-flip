@@ -36,7 +36,6 @@ class DefineValidationTest {
         assertFalse(DefineValidation.isValidName(""));
         assertFalse(DefineValidation.isValidName(" "));
         assertFalse(DefineValidation.isValidName("my zone"));
-        // B4 UAT regression — quoted arg with spaces must be rejected
         assertFalse(DefineValidation.isValidName("nom avec espaces"));
         assertFalse(DefineValidation.isValidName("a\tb"));
         assertFalse(DefineValidation.isValidName(" leading"));
