@@ -22,9 +22,9 @@ public final class GravityFlipCommand extends AbstractCommandCollection {
         super("gravityflip", "Commandes de gestion des zones Gravity Flip");
         this.addSubCommand(new GravityFlipWandSubCommand());
         this.addSubCommand(new GravityFlipDefineSubCommand(plugin));
-        // 04-04 will addSubCommand(new GravityFlipListSubCommand(plugin));
-        //        addSubCommand(new GravityFlipDeleteSubCommand(plugin));
-        //        addSubCommand(new GravityFlipToggleSubCommand(plugin));
-        //        addSubCommand(new GravityFlipTpSubCommand(plugin));
+        this.addSubCommand(new GravityFlipListSubCommand(plugin));
+        this.addSubCommand(new GravityFlipDeleteSubCommand(plugin));
+        this.addSubCommand(new GravityFlipToggleSubCommand(plugin));
+        this.addSubCommand(new GravityFlipTpSubCommand(plugin));
     }
 }
