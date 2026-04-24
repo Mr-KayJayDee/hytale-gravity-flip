@@ -40,13 +40,7 @@ public final class GravityFlipTpSubCommand extends AbstractPlayerCommand {
                            @Nonnull PlayerRef playerRef,
                            @Nonnull World world) {
         String name = nameArg.get(ctx);
-        GravityFlipRegion target = null;
-        for (GravityFlipRegion r : plugin.regions().all()) {
-            if (r.getName().equals(name)) {
-                target = r;
-                break;
-            }
-        }
+        GravityFlipRegion target = plugin.regions().find(name);
         if (target == null) {
             ctx.sendMessage(Message.raw("[gravityflip] Region '" + name + "' not found."));
             return;

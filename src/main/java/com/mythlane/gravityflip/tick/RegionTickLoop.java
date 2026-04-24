@@ -65,11 +65,10 @@ public final class RegionTickLoop {
             World w = worldSupplier.get();
             if (w == null) return;
             registry.refreshFor(w);
-            if (gravityApplier != null) {
-                gravityApplier.apply(w, registry.currentSnapshot(w));
-            }
-            if (regionVisualizer != null) {
-                regionVisualizer.visualize(w, registry.currentSnapshot(w));
+            if (gravityApplier != null || regionVisualizer != null) {
+                var snapshot = registry.currentSnapshot(w);
+                if (gravityApplier != null) gravityApplier.apply(w, snapshot);
+                if (regionVisualizer != null) regionVisualizer.visualize(w, snapshot);
             }
         };
         scheduleGuarded(initialDelayMs, tick);

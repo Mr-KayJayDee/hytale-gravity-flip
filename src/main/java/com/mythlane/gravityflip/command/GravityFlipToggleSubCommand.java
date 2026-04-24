@@ -27,13 +27,7 @@ public final class GravityFlipToggleSubCommand extends CommandBase {
     @Override
     protected void executeSync(@Nonnull CommandContext ctx) {
         String name = nameArg.get(ctx);
-        GravityFlipRegion found = null;
-        for (GravityFlipRegion r : plugin.regions().all()) {
-            if (r.getName().equals(name)) {
-                found = r;
-                break;
-            }
-        }
+        GravityFlipRegion found = plugin.regions().find(name);
         if (found == null) {
             ctx.sendMessage(Message.raw("[gravityflip] Region '" + name + "' not found."));
             return;
