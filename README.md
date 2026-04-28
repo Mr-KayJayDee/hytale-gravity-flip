@@ -189,4 +189,4 @@ Made by [Mythlane](https://mythlane.com). Plugin layout/modeling borrowed from o
 
 ## License
 
-License to be decided. Ping socials@mythlane.com for questions.
+License to be decided. Ping contact@mythlane.com for questions.
